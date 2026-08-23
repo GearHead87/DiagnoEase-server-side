@@ -1,93 +1,106 @@
-# DiagnoEase Server
+# DiagnoEase API
 
-This repository contains the server-side code for DiagnoEase, a medical diagnostic platform. The server is built using Express.js and connects to a MongoDB database.
+The TypeScript/Express backend for DiagnoEase. It provides JWT-protected user,
+test, booking, reporting, banner, payment, and admin-statistics endpoints backed
+by MongoDB and Stripe.
 
-## Setup Instructions
+## Requirements
 
-1. **Clone the repository**:
-    ```bash
-    git clone https://github.com/yourusername/diagnoease-server.git
-    cd diagnoease-server
-    ```
+- Node.js 20 or newer
+- A MongoDB database
+- A Stripe secret key
 
-2. **Install dependencies**:
-    ```bash
-    npm install
-    ```
+## Local setup
 
-3. **Set up environment variables**:
-    Create a `.env` file in the root directory and add the following variables:
-    ```plaintext
-    PORT=5000
-    DB_USER=your_db_user
-    DB_PASS=your_db_password
-    ACCESS_TOKEN_SECRET=your_access_token_secret
-    STRIPE_SECRET_KEY=your_stripe_secret_key
-    NODE_ENV=development
-    ```
+```bash
+git clone https://github.com/GearHead87/DiagnoEase-server-side.git
+cd DiagnoEase-server-side
+cp .env.example .env
+npm install
+npm run dev
+```
 
-4. **Start the server**:
-    ```bash
-    npm start
-    ```
+Configure the values in `.env` before starting the server. `MONGODB_URI` can be
+used in place of `DB_USER` and `DB_PASS`. Additional browser origins can be added
+with a comma-separated `CORS_ORIGINS` value.
 
-The server should now be running on [http://localhost:5000](http://localhost:5000).
+## Scripts
 
-## Features
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the API in TypeScript watch mode |
+| `npm run typecheck` | Run strict TypeScript checks without emitting files |
+| `npm run build` | Compile the API into `dist/` |
+| `npm start` | Run the compiled local server |
+| `npm test` | Run API smoke tests |
 
-- **User Authentication**: Secure user registration, login, and logout with JWT-based authentication.
-- **User Profile Management**: Users can manage their profiles, including personal information and profile pictures.
-- **Medical Tests**: Manage and book medical tests.
-- **Payment Integration**: Secure payment processing with Stripe.
-- **Admin Dashboard**: Admin functionalities for managing users, tests, appointments, and banners.
-- **Appointment Booking**: Users can book and manage their appointments.
-- **Data Visualization**: Admin dashboard includes statistical data visualization.
+## Architecture
 
-## API Endpoints
+```text
+api/                 Vercel serverless entry point
+src/
+  config/            Environment, MongoDB, and Stripe configuration
+  controllers/       HTTP request handlers grouped by feature
+  middleware/        Authentication, authorization, validation, and errors
+  routes/            Feature route definitions and route composition
+  types/             Domain and Express type declarations
+  utils/             Shared errors, async handling, and ObjectId parsing
+  app.ts              Express application composition
+  server.ts           Local server startup and graceful shutdown
+tests/                API smoke tests
+```
 
-Here is a list of the main API endpoints:
+Controllers contain request orchestration, routes define endpoint policy, and
+the middleware layer handles cross-cutting concerns. MongoDB and Stripe clients
+are lazy singletons so the same app works in both a long-running Node process and
+Vercel serverless functions.
 
-| HTTP Method | Endpoint                         | Description                                               | Authentication | Admin Only |
-|-------------|----------------------------------|-----------------------------------------------------------|----------------|------------|
-| POST        | `/jwt`                           | Generate JWT token                                        | No             | No         |
-| POST        | `/logout`                        | Clear JWT token                                           | No             | No         |
-| GET         | `/districts`                     | Get all districts                                         | No             | No         |
-| GET         | `/upazilas`                      | Get all upazilas                                          | No             | No         |
-| POST        | `/create-payment-intent`         | Create a payment intent                                   | Yes            | No         |
-| POST        | `/user`                          | Add a new user                                            | No             | No         |
-| GET         | `/users`                         | Get all users                                             | Yes            | Yes        |
-| GET         | `/user/:email`                   | Get user by email                                         | Yes            | No         |
-| PATCH       | `/user/:id`                      | Update user information                                   | Yes            | No         |
-| POST        | `/test`                          | Add a new test                                            | Yes            | Yes        |
-| GET         | `/tests`                         | Get all tests (Admin)                                     | Yes            | Yes        |
-| GET         | `/available-tests`               | Get available tests (User)                                | No             | No         |
-| GET         | `/test/:id`                      | Get test by ID                                            | Yes            | No         |
-| PATCH       | `/test/:id`                      | Update test information                                   | Yes            | Yes        |
-| DELETE      | `/test/:id`                      | Delete a test                                             | Yes            | Yes        |
-| POST        | `/booking`                       | Book an appointment                                       | Yes            | No         |
-| DELETE      | `/booking/:id`                   | Delete an appointment                                     | Yes            | No         |
-| GET         | `/appointments/:testId`          | Get appointments by test ID                               | Yes            | Yes        |
-| GET         | `/upcomming-appointments/:email` | Get upcoming appointments by user email                   | Yes            | No         |
-| GET         | `/test-results/:email`           | Get test results by user email                            | Yes            | No         |
-| GET         | `/user-appointments/:email`      | Get all appointments by user email                        | Yes            | Yes        |
-| GET         | `/featured-tests`                | Get featured tests                                        | No             | No         |
-| PATCH       | `/report-submit/:email/:id`      | Submit test report                                        | Yes            | Yes        |
-| POST        | `/banner`                        | Add a new banner                                          | Yes            | Yes        |
-| GET         | `/banner`                        | Get all banners                                           | No             | No         |
-| DELETE      | `/banner/:id`                    | Delete a banner                                           | Yes            | Yes        |
-| PUT         | `/banner/:id/activate`           | Activate a banner                                         | Yes            | Yes        |
-| GET         | `/active-banner`                 | Get the active banner                                     | No             | No         |
-| GET         | `/admin-stat`                    | Get statistical data for admin dashboard                  | Yes            | Yes        |
-| GET         | `/recommendations`               | Get all recommendations                                   | No             | No         |
+## API endpoints
 
-## Contributing
+All protected endpoints expect `Authorization: Bearer <token>`. Admin endpoints
+also verify the authenticated user's role in MongoDB.
 
-Contributions are welcome! Please fork the repository and submit a pull request for any changes.
+| Method | Endpoint | Access |
+| --- | --- | --- |
+| GET | `/` | Public |
+| GET | `/health` | Public |
+| POST | `/jwt` | Public |
+| POST | `/logout` | Public |
+| GET | `/districts` | Public |
+| GET | `/upazilas` | Public |
+| POST | `/create-payment-intent` | Authenticated |
+| POST | `/user` | Public |
+| GET | `/users` | Admin |
+| GET | `/user/:email` | Authenticated |
+| PATCH | `/user/:id` | Authenticated |
+| POST | `/test` | Admin |
+| GET | `/tests` | Admin |
+| GET | `/available-tests` | Public |
+| GET | `/test/:id` | Authenticated |
+| PATCH | `/test/:id` | Admin |
+| DELETE | `/test/:id` | Admin |
+| POST | `/booking` | Authenticated |
+| DELETE | `/booking/:id` | Authenticated |
+| GET | `/appointments/:testId` | Admin |
+| GET | `/upcomming-appointments/:email` | Authenticated |
+| GET | `/upcoming-appointments/:email` | Authenticated |
+| GET | `/test-results/:email` | Authenticated |
+| GET | `/user-appointments/:email` | Admin |
+| GET | `/featured-tests` | Public |
+| PATCH | `/report-submit/:email/:id` | Admin |
+| POST | `/banner` | Admin |
+| GET | `/banner` | Public |
+| DELETE | `/banner/:id` | Admin |
+| PUT | `/banner/:id/activate` | Admin |
+| GET | `/active-banner` | Public |
+| GET | `/admin-stat` | Admin |
+| GET | `/recommendations` | Public |
 
-## License
+The original misspelled `/upcomming-appointments/:email` endpoint is retained
+for client compatibility; new integrations can use the corrected alias.
 
-This project is licensed under the MIT License.
+## Deployment
 
-## Contact
-
-For any questions or feedback, please contact [support@diagnoease.com](mailto:support@diagnoease.com).
+`api/index.ts` exports the Express app for Vercel. Add the same environment
+variables from `.env.example` to the deployment environment, then deploy using
+the included `vercel.json` configuration.
